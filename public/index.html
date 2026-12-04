@@ -2,11 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" href="favicon.png" />
+    <link rel="icon" href="%PUBLIC_URL%/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
-    <meta name="description" content="Convert free images | free image compressor" />
-    <link rel="apple-touch-icon" href="favicon.png" />
+    <meta name="theme-color" content="#ff9a4d" />
+    <script>
+      // Apply the saved theme before React renders to avoid a light/dark flash.
+      (function () {
+        try {
+          var t = localStorage.getItem('convert:theme') ||
+            (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-bs-theme', t);
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="description" content="Free, private online tools: compress images, convert JPG/PNG to WebP, images to PDF, images to GIF and text case converter. Files never leave your device." />
+    <link rel="apple-touch-icon" href="%PUBLIC_URL%/favicon.png" />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
     <title>Convert free images | free image compressor</title>
   </head>

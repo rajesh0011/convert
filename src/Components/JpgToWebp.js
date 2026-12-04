@@ -1,123 +1,175 @@
 import React, { useState } from 'react';
-import { useDropzone } from 'react-dropzone';
-import imageCompression from 'browser-image-compression';
-import BrandName from './BrandName';
+import FileDropzone from './common/FileDropzone';
+import FileGrid from './common/FileGrid';
+import PageHeader from './common/PageHeader';
+import { useToast } from './common/Toast';
+import { DownloadIcon, TrashIcon } from './common/Icons';
+import useFileList from '../hooks/useFileList';
+import usePageTitle from '../hooks/usePageTitle';
+import {
+  baseName,
+  convertImage,
+  downloadBlob,
+  downloadMany,
+  extensionFor,
+  formatBytes,
+  savingsPercent,
+} from '../utils/fileUtils';
+import Icon from '../images/imgtowebp.png';
+
+const ACCEPT = {
+  'image/jpeg': ['.jpg', '.jpeg', '.jfif'],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
+  'image/gif': ['.gif'],
+  'image/bmp': ['.bmp'],
+};
+const MAX_FILES = 30;
+const MAX_SIZE = 20 * 1024 * 1024;
+
+const FORMATS = [
+  { label: 'WebP', value: 'image/webp', lossy: true },
+  { label: 'JPG', value: 'image/jpeg', lossy: true },
+  { label: 'PNG', value: 'image/png', lossy: false },
+];
 
 const JpgToWebp = () => {
-  const [selectedImages, setSelectedImages] = useState([]);
-  const [convertedImages, setConvertedImages] = useState([]);
+  usePageTitle('JPG / PNG to WebP Converter');
+  const notify = useToast();
+  const { items, add, remove, clear, update } = useFileList({ maxFiles: MAX_FILES });
+  const [format, setFormat] = useState('image/webp');
+  const [quality, setQuality] = useState(85);
+  const [busy, setBusy] = useState(false);
 
-  // Function to handle file drop
-  const onDrop = (acceptedFiles) => {
-    const images = acceptedFiles.map((file) =>
-      Object.assign(file, {
-        preview: URL.createObjectURL(file),
-      })
-    );
-    setSelectedImages(images);
+  const current = FORMATS.find((f) => f.value === format);
+
+  const handleFiles = (files) => {
+    const { added, duplicates, overLimit } = add(files);
+    if (duplicates) notify(`${duplicates} duplicate file(s) ignored.`, 'info');
+    if (overLimit) notify(`Only ${MAX_FILES} images allowed at once.`, 'warning');
+    if (added) notify(`${added} image(s) added.`);
   };
 
-  // Dropzone setup
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    accept: 'image/jpeg, image/jpg, image/png',
-    onDrop,
-    multiple: true,
-  });
-
-  // Convert each image to WebP
-  const convertToWebP = () => {
-    selectedImages.forEach((image) => {
-      const img = new Image();
-      img.src = image.preview;
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-
-        // Convert to WebP
-        const webpImage = canvas.toDataURL('image/webp');
-        setConvertedImages((prev) => [...prev, { name: image.name, src: webpImage }]);
-      };
-    });
+  const handleConvert = async () => {
+    setBusy(true);
+    let ok = 0;
+    for (const item of items) {
+      update(item.id, { status: 'processing', progress: null, result: null, error: null });
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const { blob } = await convertImage(item.preview, { type: format, quality: quality / 100 });
+        update(item.id, { status: 'done', result: { blob, type: format } });
+        ok += 1;
+      } catch (err) {
+        update(item.id, { status: 'error', error: err.message });
+      }
+    }
+    setBusy(false);
+    if (ok) notify(`Converted ${ok} image(s) to ${current.label}.`);
+    else notify('Nothing could be converted.', 'danger');
   };
 
-  // Download the converted WebP image
-  const downloadImage = (image) => {
-    const link = document.createElement('a');
-    link.href = image.src;
-    link.download = image.name.replace(/\.[^/.]+$/, '') + '.webp'; // Replace original extension with .webp
-    link.click();
-  };
+  const fileNameFor = (item) => `${baseName(item.file.name)}.${extensionFor(item.result.type)}`;
+  const handleDownload = (item) => downloadBlob(item.result.blob, fileNameFor(item));
+
+  const done = items.filter((i) => i.result);
+  const totalOriginal = done.reduce((s, i) => s + i.file.size, 0);
+  const totalNew = done.reduce((s, i) => s + i.result.blob.size, 0);
+  const saved = savingsPercent(totalOriginal, totalNew);
 
   return (
-    <div>
-      <div className='container py-5'>
-        <div className='text-center'>
-          <h1 className='d-inline-flex'>
-            WebP converter by <BrandName name={"convert"} />
-          </h1>
-          <h3>
-            A free online tool to convert <span>JPG and PNG</span> files to WebP and{' '}
-            <span>WebP images - to JPG</span>
-          </h3>
-        </div>
-            <div className='selectbox'>
-              <div {...getRootProps()} className={`dropzone ${isDragActive ? 'active' : ''}`} style={{ border: '2px dashed gray', padding: '20px', textAlign: 'center' }}>
-                <input {...getInputProps()} />
-                {isDragActive ? <p>Drop the files here...</p> : <p>Drag and drop files here, or click to select images</p>}
-                
-              </div>
-              <div className=''>
-                <p>Accepts .jpeg, .jpg, .png, .gif, .bmp and jfif files</p>
-                <p>Up to 10 images, max 3 MB each</p>
-              </div>
+    <div className="container py-5 tool-page">
+      <PageHeader
+        title="Image Format Converter"
+        icon={Icon}
+        subtitle="Convert JPG, PNG, GIF and BMP to WebP – or WebP back to JPG / PNG."
+      />
 
-              <div className='selected-images1 mt-4'>
-                {selectedImages.length > 0 && (
-                  <>
-                    <h3>Selected Images:</h3>
-                    <div className='images-box mt-3'>
-                      <div className='row justify-content-center'>
-                      {selectedImages.map((image, index) => (
-                        <div key={index} style={{ marginBottom: '20px' }} className='col-md-3'>
-                          <img src={image.preview} alt={`Selected ${index}`} />
-                          <span>{image.name}</span>
-                        </div>
-                      ))}
-                      </div>
-                    </div>
-                    <button onClick={convertToWebP} className='btn btn-warning mt-3'>
-                      Convert to WebP
+      <div className="tool-card">
+        <FileDropzone
+          onFiles={handleFiles}
+          accept={ACCEPT}
+          maxSize={MAX_SIZE}
+          compact={items.length > 0}
+          label={items.length ? 'Add more images' : 'Drag & drop images to convert'}
+          hint={`JPG, PNG, WebP, GIF, BMP, JFIF · up to ${MAX_FILES} images · max ${formatBytes(MAX_SIZE)} each`}
+        />
+
+        {items.length > 0 && (
+          <>
+            <div className="tool-options">
+              <div className="option">
+                <span className="form-label d-block">Convert to</span>
+                <div className="btn-group w-100" role="group" aria-label="Output format">
+                  {FORMATS.map((f) => (
+                    <button
+                      key={f.value}
+                      type="button"
+                      className={`btn ${format === f.value ? 'btn-dark' : 'btn-outline-secondary'}`}
+                      onClick={() => setFormat(f.value)}
+                      disabled={busy}
+                    >
+                      {f.label}
                     </button>
-                  </>
+                  ))}
+                </div>
+              </div>
+              <div className="option">
+                <label htmlFor="quality" className="form-label d-flex justify-content-between">
+                  <span>Quality</span>
+                  <strong>{current.lossy ? `${quality}%` : 'Lossless'}</strong>
+                </label>
+                <input
+                  id="quality"
+                  type="range"
+                  className="form-range"
+                  min="10"
+                  max="100"
+                  step="5"
+                  value={quality}
+                  onChange={(e) => setQuality(Number(e.target.value))}
+                  disabled={busy || !current.lossy}
+                />
+                {format === 'image/jpeg' && (
+                  <div className="form-text">Transparent areas become white in JPG.</div>
                 )}
               </div>
+            </div>
 
+            <div className="tool-toolbar">
+              <span className="text-body-secondary small">{items.length} image(s) selected</span>
+              <div className="d-flex flex-wrap gap-2">
+                <button type="button" className="btn btn-outline-secondary" onClick={clear} disabled={busy}>
+                  <TrashIcon size={16} /> Clear all
+                </button>
+                <button type="button" className="btn btn-warning px-4 fw-semibold" onClick={handleConvert} disabled={busy}>
+                  {busy ? 'Converting…' : `Convert to ${current.label}`}
+                </button>
               </div>
+            </div>
 
-        {convertedImages.length > 0 && (
-          <div className='compressed-images mt-4'>
-            <h3>Converted WebP Images:</h3>
-            <ul>
-                {convertedImages.map((image, index) => (
-                  <li key={index}>
-                    {/* <img src={image.src} alt={`WebP ${index}`} style={{ maxWidth: '200px', maxHeight: '200px' }} /> */}
-                    {/* <span>{image.name}</span> */}
-                    <span>{image.name.replace(/\.[^/.]+$/, '')}.webp</span>
-                    <br />
-                    <button onClick={() => downloadImage(image)} className='btn btn-warning'>
-                      Download 
-                      {/* {image.name.replace(/\.[^/.]+$/, '')}.webp */}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-          </div>
+            <FileGrid items={items} onRemove={remove} onDownload={handleDownload} showSavings disabled={busy} />
+          </>
         )}
       </div>
+
+      {done.length > 0 && !busy && (
+        <div className="result-banner">
+          <div>
+            <div className="result-big">{saved > 0 ? `-${saved}%` : `${done.length} ready`}</div>
+            <div className="small">
+              {formatBytes(totalOriginal)} → {formatBytes(totalNew)}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-dark btn-lg d-inline-flex align-items-center gap-2"
+            onClick={() => downloadMany(done.map((i) => ({ blob: i.result.blob, filename: fileNameFor(i) })))}
+          >
+            <DownloadIcon /> Download all ({done.length})
+          </button>
+        </div>
+      )}
     </div>
   );
 };

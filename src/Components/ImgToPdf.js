@@ -1,108 +1,245 @@
 import React, { useState } from 'react';
 import { jsPDF } from 'jspdf';
-// import html2canvas from 'html2canvas';
-import BrandName from './BrandName';
+import FileDropzone from './common/FileDropzone';
+import FileGrid from './common/FileGrid';
+import PageHeader from './common/PageHeader';
+import { useToast } from './common/Toast';
+import { DownloadIcon, TrashIcon } from './common/Icons';
+import useFileList from '../hooks/useFileList';
+import usePageTitle from '../hooks/usePageTitle';
+import { downloadBlob, formatBytes, loadImage } from '../utils/fileUtils';
+import Icon from '../images/JPG_to_PDF_icon.png';
+
+const ACCEPT = {
+  'image/jpeg': ['.jpg', '.jpeg', '.jfif'],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
+  'image/gif': ['.gif'],
+  'image/bmp': ['.bmp'],
+};
+const MAX_FILES = 50;
+const MAX_SIZE = 20 * 1024 * 1024;
+
+// Sizes in PostScript points (1/72 inch).
+const PAGE_SIZES = {
+  a4: { label: 'A4', w: 595.28, h: 841.89 },
+  letter: { label: 'US Letter', w: 612, h: 792 },
+  fit: { label: 'Same as image', w: null, h: null },
+};
+const MARGINS = { none: 0, small: 18, large: 40 };
+const QUALITY = {
+  high: { label: 'High', q: 0.92, max: 3000 },
+  medium: { label: 'Medium', q: 0.8, max: 2000 },
+  small: { label: 'Small file', q: 0.6, max: 1400 },
+};
+
+/** Re-encodes any image as JPEG (white background) and limits its resolution. */
+const prepareImage = async (src, { q, max }) => {
+  const img = await loadImage(src);
+  const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.naturalWidth * scale);
+  canvas.height = Math.round(img.naturalHeight * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return {
+    data: canvas.toDataURL('image/jpeg', q),
+    width: img.naturalWidth,
+    height: img.naturalHeight,
+  };
+};
 
 const ImgToPdf = () => {
-  const [selectedFiles, setSelectedFiles] = useState([]);
-  const [errorMessage, setErrorMessage] = useState('');
+  usePageTitle('Image to PDF Converter');
+  const notify = useToast();
+  const { items, add, remove, clear, move } = useFileList({ maxFiles: MAX_FILES });
+  const [pageSize, setPageSize] = useState('a4');
+  const [orientation, setOrientation] = useState('auto');
+  const [margin, setMargin] = useState('small');
+  const [quality, setQuality] = useState('high');
+  const [fileName, setFileName] = useState('converted');
+  const [progress, setProgress] = useState(null);
+  const [pdf, setPdf] = useState(null);
 
-  const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
+  const busy = progress !== null;
 
-  // Handle file selection
-  const handleFileChange = (e) => {
-    const files = Array.from(e.target.files); // Convert FileList to array
-    const largeFiles = files.filter(file => file.size > MAX_FILE_SIZE);
-
-    if (largeFiles.length > 0) {
-      setErrorMessage(`Some files are too large. Max file size is ${MAX_FILE_SIZE / (1024 * 1024)} MB.`);
-    } else {
-      setSelectedFiles(files);
-      setErrorMessage('');
+  const handleFiles = (files) => {
+    const { added, duplicates, overLimit } = add(files);
+    if (duplicates) notify(`${duplicates} duplicate file(s) ignored.`, 'info');
+    if (overLimit) notify(`Only ${MAX_FILES} images allowed at once.`, 'warning');
+    if (added) {
+      notify(`${added} image(s) added – drag the cards to change page order.`);
+      setPdf(null);
     }
   };
 
-  const [file, setFile] = useState(null);
-// Function to handle file input
-const handleFiles = (event) => {
-    const uploadedFile = event.target.files[0]; // Get the first file from the input
-    setFile(uploadedFile); // Set the file in the state
-  };
-
-   // Handle drag-and-drop file upload
-   const handleDrop = (e) => {
-    e.preventDefault();
-    const files = Array.from(e.dataTransfer.files); // Get files from the drag event
-    handleFiles(files);
-  };
-
-  // Convert image(s) to PDF
   const handleConvert = async () => {
-    if (selectedFiles.length === 0) {
-      setErrorMessage('Please select image(s) to convert.');
-      return;
-    }
+    if (!items.length) return;
+    setProgress(0);
+    setPdf(null);
+    try {
+      let doc = null;
+      for (let i = 0; i < items.length; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        const img = await prepareImage(items[i].preview, QUALITY[quality]);
+        const landscapeImg = img.width > img.height;
 
-    const pdf = new jsPDF('p', 'mm', 'a4');
+        let pageW;
+        let pageH;
+        if (pageSize === 'fit') {
+          pageW = img.width * 0.75; // px → pt
+          pageH = img.height * 0.75;
+        } else {
+          const { w, h } = PAGE_SIZES[pageSize];
+          const landscape = orientation === 'landscape' || (orientation === 'auto' && landscapeImg);
+          pageW = landscape ? h : w;
+          pageH = landscape ? w : h;
+        }
+        const pageOrientation = pageW > pageH ? 'l' : 'p';
 
-    for (let i = 0; i < selectedFiles.length; i++) {
-      const file = selectedFiles[i];
+        if (!doc) {
+          doc = new jsPDF({ unit: 'pt', format: [pageW, pageH], orientation: pageOrientation, compress: true });
+        } else {
+          doc.addPage([pageW, pageH], pageOrientation);
+        }
 
-      // Create a FileReader to read the image
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        const imgData = e.target.result;
+        // Fit the image inside the printable area, keep aspect ratio and center it.
+        const m = pageSize === 'fit' ? 0 : MARGINS[margin];
+        const boxW = pageW - m * 2;
+        const boxH = pageH - m * 2;
+        const ratio = Math.min(boxW / img.width, boxH / img.height);
+        const drawW = img.width * ratio;
+        const drawH = img.height * ratio;
+        doc.addImage(img.data, 'JPEG', (pageW - drawW) / 2, (pageH - drawH) / 2, drawW, drawH, undefined, 'FAST');
 
-        const img = new Image();
-        img.src = imgData;
-
-        img.onload = () => {
-          const imgWidth = pdf.internal.pageSize.getWidth();
-          const imgHeight = (img.height * imgWidth) / img.width;
-
-          // Add the image to the PDF
-          if (i > 0) pdf.addPage(); // Add new page for each image
-          pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight);
-          if (i === selectedFiles.length - 1) {
-            pdf.save('converted.pdf');
-          }
-        };
-      };
-
-      reader.readAsDataURL(file); // Read image as Data URL
+        setProgress(Math.round(((i + 1) / items.length) * 100));
+      }
+      const blob = doc.output('blob');
+      const name = `${(fileName || 'converted').replace(/[\\/:*?"<>|]+/g, '').trim() || 'converted'}.pdf`;
+      setPdf({ blob, name, pages: items.length });
+      downloadBlob(blob, name);
+      notify(`PDF created with ${items.length} page(s).`);
+    } catch (err) {
+      notify(err.message || 'Could not create the PDF.', 'danger');
+    } finally {
+      setProgress(null);
     }
   };
 
-  // Prevent default behavior when dragging files over the drop area
-  const handleDragOver = (e) => {
-    e.preventDefault();
+  const handleClear = () => {
+    clear();
+    setPdf(null);
   };
 
   return (
-    <div>
-      <div className="container py-5">
-        <div className="text-center">
-          <h1 className="d-inline-flex">img converter by <BrandName name={"convert"} /></h1>
-          <h4>A free online tool to convert <span>jpeg, jpg, png, gif, bmp and webp</span> files to pdf and <span className="text-warning">image to pdf</span></h4>
-        </div>
+    <div className="container py-5 tool-page">
+      <PageHeader
+        title="Image to PDF"
+        icon={Icon}
+        subtitle="Combine JPG, PNG, WebP, GIF and BMP images into a single PDF document."
+      />
 
-        <div className="selectbox">
-          <div className="inputselect">
-            <input
-              type="file"
-              accept="image/jpeg, image/jpg, image/png, image/gif, image/bmp, image/webp"
-              multiple
-              onChange={handleFileChange}
-            />
-          </div>
-          <p>select .jpeg, .jpg, .png, .gif, .bmp and .webp file(s) here</p>
-          <p>Up to 10 images, max 10 MB each</p>
-        </div>
+      <div className="tool-card">
+        <FileDropzone
+          onFiles={handleFiles}
+          accept={ACCEPT}
+          maxSize={MAX_SIZE}
+          compact={items.length > 0}
+          label={items.length ? 'Add more pages' : 'Drag & drop images to make a PDF'}
+          hint={`JPG, PNG, WebP, GIF, BMP · up to ${MAX_FILES} images · max ${formatBytes(MAX_SIZE)} each`}
+        />
 
-        <button onClick={handleConvert} className='btn btn-warning mt-3'>Convert to PDF</button>
+        {items.length > 0 && (
+          <>
+            <div className="tool-options">
+              <div className="option">
+                <label htmlFor="pageSize" className="form-label">Page size</label>
+                <select id="pageSize" className="form-select" value={pageSize} onChange={(e) => setPageSize(e.target.value)} disabled={busy}>
+                  {Object.entries(PAGE_SIZES).map(([k, v]) => (
+                    <option key={k} value={k}>{v.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="option">
+                <span className="form-label d-block">Orientation</span>
+                <div className="btn-group w-100" role="group" aria-label="Orientation">
+                  {['auto', 'portrait', 'landscape'].map((o) => (
+                    <button
+                      key={o}
+                      type="button"
+                      className={`btn text-capitalize ${orientation === o ? 'btn-dark' : 'btn-outline-secondary'}`}
+                      onClick={() => setOrientation(o)}
+                      disabled={busy || pageSize === 'fit'}
+                    >
+                      {o}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="option">
+                <label htmlFor="margin" className="form-label">Margin</label>
+                <select id="margin" className="form-select" value={margin} onChange={(e) => setMargin(e.target.value)} disabled={busy || pageSize === 'fit'}>
+                  <option value="none">No margin</option>
+                  <option value="small">Small</option>
+                  <option value="large">Large</option>
+                </select>
+              </div>
+              <div className="option">
+                <label htmlFor="quality" className="form-label">Image quality</label>
+                <select id="quality" className="form-select" value={quality} onChange={(e) => setQuality(e.target.value)} disabled={busy}>
+                  {Object.entries(QUALITY).map(([k, v]) => (
+                    <option key={k} value={k}>{v.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="option">
+                <label htmlFor="fileName" className="form-label">File name</label>
+                <div className="input-group">
+                  <input id="fileName" className="form-control" value={fileName} onChange={(e) => setFileName(e.target.value)} disabled={busy} />
+                  <span className="input-group-text">.pdf</span>
+                </div>
+              </div>
+            </div>
 
-        {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
+            <div className="tool-toolbar">
+              <span className="text-body-secondary small">
+                {items.length} page(s) · drag cards or use arrows to reorder
+              </span>
+              <div className="d-flex flex-wrap gap-2">
+                <button type="button" className="btn btn-outline-secondary" onClick={handleClear} disabled={busy}>
+                  <TrashIcon size={16} /> Clear all
+                </button>
+                <button type="button" className="btn btn-warning px-4 fw-semibold" onClick={handleConvert} disabled={busy}>
+                  {busy ? `Creating PDF… ${progress}%` : 'Convert to PDF'}
+                </button>
+              </div>
+            </div>
+            {busy && (
+              <div className="progress mb-3" style={{ height: 6 }}>
+                <div className="progress-bar progress-bar-striped progress-bar-animated bg-warning" style={{ width: `${progress}%` }} />
+              </div>
+            )}
+
+            <FileGrid items={items} sortable onMove={move} onRemove={remove} disabled={busy} />
+          </>
+        )}
       </div>
+
+      {pdf && (
+        <div className="result-banner">
+          <div>
+            <div className="result-big">PDF ready</div>
+            <div className="small">
+              {pdf.name} · {pdf.pages} page(s) · {formatBytes(pdf.blob.size)}
+            </div>
+          </div>
+          <button type="button" className="btn btn-dark btn-lg d-inline-flex align-items-center gap-2" onClick={() => downloadBlob(pdf.blob, pdf.name)}>
+            <DownloadIcon /> Download again
+          </button>
+        </div>
+      )}
     </div>
   );
 };

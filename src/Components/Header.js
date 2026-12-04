@@ -1,81 +1,86 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Container from 'react-bootstrap/Container';
 import Nav from 'react-bootstrap/Nav';
 import Navbar from 'react-bootstrap/Navbar';
-import NavDropdown from 'react-bootstrap/NavDropdown';
-import Logo from "../images/logo-convert.webp"
-import { BrowserRouter as Router, Routes,Route, Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
+import Logo from '../images/logo-convert.webp';
+import tools from '../data/tools';
+import { MoonIcon, SunIcon } from './common/Icons';
 
-export default function Header() {
+const THEME_KEY = 'convert:theme';
 
-  const [show, setShow] = useState(false);
-const showDropdown = (e)=>{
-    setShow(!show);
-}
-const hideDropdown = e => {
-    setShow(false);
-}
-
-const [isFixed, setIsFixed] = useState(false);
-
-// Function to handle scroll event
-const handleScroll = () => {
-  if (window.scrollY > 100) {
-    setIsFixed(true);
-  } else {
-    setIsFixed(false);
+const getInitialTheme = () => {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved) return saved;
+  } catch {
+    /* ignore */
   }
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 };
 
-// Set up the scroll event listener on component mount
-useEffect(() => {
-  window.addEventListener('scroll', handleScroll);
+export default function Header() {
+  const [scrolled, setScrolled] = useState(false);
+  const [theme, setTheme] = useState(getInitialTheme);
 
-  // Clean up event listener on component unmount
-  return () => {
-    window.removeEventListener('scroll', handleScroll);
-  };
-}, []);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 20);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-bs-theme', theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
 
   return (
-    <>
-        <Navbar collapseOnSelect expand="lg" className={isFixed ? 'navbar-fixed' : ''}>
+    <Navbar collapseOnSelect expand="lg" sticky="top" className={`app-navbar ${scrolled ? 'is-scrolled' : ''}`}>
       <Container>
-        <Link to="./" className='navbar-brand'> <img className='logo' src={Logo} /> </Link>
-        <Navbar.Toggle aria-controls="responsive-navbar-nav" />
+        <Link to="/" className="navbar-brand">
+          <img className="logo" src={Logo} alt="Convert – free online tools" />
+        </Link>
+        <div className="d-flex align-items-center gap-2 order-lg-last ms-2">
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          >
+            {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+          </button>
+          <Navbar.Toggle aria-controls="responsive-navbar-nav" />
+        </div>
         <Navbar.Collapse id="responsive-navbar-nav">
-          <Nav className="ms-auto">
-            <Link to="/imagescompressor">Images Compressor</Link>
-            <Link to="/jpgtowebp">Jpg to Webp</Link>
-            <Link to="/convert">Text Converter</Link>
-            <Link to="/imgtopdf">Img to Pdf</Link>
-            <Link to="/imagetogif">Images to Gif</Link>
-            
-            {/* <NavDropdown title="Services" id="collapsible-nav-dropdown"
-            show={show}
-            onMouseEnter={showDropdown} 
-            onMouseLeave={hideDropdown}
-            >
-              <NavDropdown.Item href="#action/3.1">Service-1</NavDropdown.Item>
-              <NavDropdown.Item href="#action/3.2">
-              Service-2
-              </NavDropdown.Item>
-              <NavDropdown.Item href="#action/3.3">Service-3</NavDropdown.Item>
-              <NavDropdown.Divider />
-              <NavDropdown.Item href="#action/3.4">
-              Service-4
-              </NavDropdown.Item>
-            </NavDropdown> */}
+          <Nav className="ms-auto align-items-lg-center">
+            {tools.map((t) => (
+              <Nav.Link as={NavLink} key={t.path} to={t.path} eventKey={t.path}>
+                {t.name}
+              </Nav.Link>
+            ))}
           </Nav>
-          <Nav>
-            <Nav.Link href="https://wa.me/917900099842?text=Hi, I want to know more about this tool!" target="_blank" >Contact</Nav.Link>
-            <Nav.Link href="tel:7900099842" target='_blank' className='btn btn-warning call-btn'>
+          <Nav className="ms-lg-3 align-items-lg-center">
+            <Nav.Link
+              href="https://wa.me/917900099842?text=Hi, I want to know more about this tool!"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Contact
+            </Nav.Link>
+            <Nav.Link href="tel:+917900099842" className="btn btn-warning call-btn">
               +91-7900099842
             </Nav.Link>
           </Nav>
         </Navbar.Collapse>
       </Container>
     </Navbar>
-    </>
-  )
+  );
 }

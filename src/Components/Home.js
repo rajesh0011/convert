@@ -1,131 +1,188 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import BannerImages from "../images/hero-img.png"
-import ImageCompressor from '../images/images-compression.png';
-import ImagetoWebp from '../images/imgtowebp.png';
-import TextConverter from '../images/text-convert.png';
-import Imgotpdf from '../images/JPG_to_PDF_icon.png';
-import Imgtogif from '../images/Image-to-GIF.webp';
+import BannerImage from '../images/hero-img.png';
+import tools from '../data/tools';
+import Reveal from './common/Reveal';
+import usePageTitle from '../hooks/usePageTitle';
+import { ArrowRightIcon, GiftIcon, SearchIcon, ShieldIcon, ZapIcon } from './common/Icons';
+
+const CATEGORIES = ['All', ...Array.from(new Set(tools.map((t) => t.category)))];
+
+const FEATURES = [
+  { icon: ShieldIcon, title: '100% private', text: 'Files are processed in your browser and never uploaded to any server.' },
+  { icon: ZapIcon, title: 'Lightning fast', text: 'No upload or download wait – results appear in seconds, even offline.' },
+  { icon: GiftIcon, title: 'Free forever', text: 'No sign-up, no watermarks, no limits on how often you use the tools.' },
+];
+
+const STEPS = [
+  { n: 1, title: 'Pick a tool', text: 'Choose the converter you need from the list below.' },
+  { n: 2, title: 'Drop your files', text: 'Drag & drop, browse or simply paste with Ctrl+V.' },
+  { n: 3, title: 'Download', text: 'Tweak the options, convert and download instantly.' },
+];
 
 function Home() {
+  usePageTitle('');
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('All');
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return tools.filter(
+      (t) =>
+        (category === 'All' || t.category === category) &&
+        (!q || `${t.name} ${t.description} ${t.category}`.toLowerCase().includes(q))
+    );
+  }, [query, category]);
+
+  const scrollToTools = (e) => {
+    e.preventDefault();
+    document.getElementById('tools')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
     <>
-        <section id="hero" class="hero section">
-            <div class="container">
-              <div class="row gy-4">
-                <div class="col-lg-6 order-2 order-lg-1 d-flex flex-column justify-content-center">
-                  <h1 data-aos="fade-up">We offer modern tools for saving your important time</h1>
-                  
-                  <div class="d-flex flex-column flex-md-row mt-4" data-aos="fade-up" data-aos-delay="200">
-                    <a href="#tools" class="btn-get-started">Get Started <i class="bi bi-arrow-right"></i></a>
-                    
-                  </div>
+      <section id="hero" className="hero">
+        <div className="container">
+          <div className="row gy-4 align-items-center">
+            <div className="col-lg-6 order-2 order-lg-1 text-start">
+              <Reveal>
+                <span className="hero-eyebrow">Free online tools · no sign-up</span>
+                <h1>
+                  Modern tools that <span className="text-gradient">save your time</span>
+                </h1>
+                <p className="hero-lead">
+                  Compress images, convert formats, build PDFs & GIFs and transform text – right in your
+                  browser, with complete privacy.
+                </p>
+                <div className="d-flex flex-wrap gap-3 mt-4">
+                  <a href="#tools" onClick={scrollToTools} className="btn btn-warning btn-lg px-4 fw-semibold btn-get-started">
+                    Get started <ArrowRightIcon size={18} />
+                  </a>
+                  <Link to="/imagescompressor" className="btn btn-outline-dark btn-lg px-4 btn-outline-theme">
+                    Compress an image
+                  </Link>
                 </div>
-                <div class="col-lg-6 order-1 order-lg-2 hero-img" data-aos="zoom-out">
-                  <img src={BannerImages} class="img-fluid animated" alt="" />
+                <div className="hero-stats">
+                  <div><strong>{tools.length}</strong><span>free tools</span></div>
+                  <div><strong>0</strong><span>uploads</span></div>
+                  <div><strong>∞</strong><span>conversions</span></div>
                 </div>
-              </div>
+              </Reveal>
             </div>
-        </section>
-        <section class="bg-light py-3 py-md-5 py-xl-8" id='tools'>
-          <div class="container overflow-hidden">
-            <div class="row gy-4 gy-md-5 gy-lg-0 justify-content-center">
-              <div class="col-12 col-lg-12">
-                <div class="row">
-                  <div class="col-12 col-xl-11">
-                    <h2 class="display-5 mb-3 mb-xl-4 text-uppercase">Tools</h2>
-                    
-                  </div>
-                </div>
+            <div className="col-lg-6 order-1 order-lg-2 hero-img">
+              <img src={BannerImage} className="img-fluid animated" alt="Illustration of file conversion" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-body-tertiary py-5 py-xl-8" id="tools">
+        <div className="container">
+          <div className="d-flex flex-column flex-lg-row align-items-lg-end justify-content-between gap-3 mb-4">
+            <div className="text-start">
+              <h2 className="display-6 fw-semibold mb-1">Tools</h2>
+              <p className="text-body-secondary mb-0">Everything you need to convert files, all in one place.</p>
+            </div>
+            <div className="tools-filter">
+              <div className="search-box">
+                <SearchIcon size={16} />
+                <input
+                  type="search"
+                  className="form-control"
+                  placeholder="Search tools…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  aria-label="Search tools"
+                />
               </div>
-              <div class="col-lg-12 overflow-hidden">
-                <div class="row gy-4 justify-content-center">
-                <div class="col-md-4">
-                    <div class="card border-0 border-bottom border-dark shadow-sm">
-                      <div class="card-body text-center p-4 p-xxl-5">
-                        <img src={ImageCompressor} alt='images compressor free' className='tool-icon' />
-                        <h4 class="mb-4">Images Compressor</h4>
-                        <p class="mb-4 text-secondary">Are you struggling with large image files taking up too much space? Do you need to send or upload images quickly without sacrificing quality? Look no further! With Images Compressor, you can easily compress and optimize your photos while maintaining the best possible resolution.</p>
-                        <Link to="./imagescompressor" class="text-decoration-none link-warning">
-                          Learn More
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-arrow-right-short" viewBox="0 0 16 16">
-                            <path fill-rule="evenodd" d="M4 8a.5.5 0 0 1 .5-.5h5.793L8.146 5.354a.5.5 0 1 1 .708-.708l3 3a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708-.708L10.293 8.5H4.5A.5.5 0 0 1 4 8z" />
-                          </svg>
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="col-md-4">
-                    <div class="card border-0 border-bottom border-dark shadow-sm">
-                      <div class="card-body text-center p-4 p-xxl-5">
-                        <img src={ImagetoWebp} className='tool-icon' />
-                        <h4 class="mb-4">Jpg to Webp</h4>
-                        <p class="mb-4 text-secondary">Looking to enhance your website's performance with faster loading times and optimized images? Convert your JPG files to WebP format effortlessly with our JPG to WebP Converter. WebP offers both lossless and lossy compression, ensuring that your images maintain their quality.</p>
-                        <Link to="./jpgtowebp" class="text-decoration-none link-warning">
-                          Learn More
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-arrow-right-short" viewBox="0 0 16 16">
-                            <path fill-rule="evenodd" d="M4 8a.5.5 0 0 1 .5-.5h5.793L8.146 5.354a.5.5 0 1 1 .708-.708l3 3a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708-.708L10.293 8.5H4.5A.5.5 0 0 1 4 8z" />
-                          </svg>
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="col-md-4">
-                    <div class="card border-0 border-bottom border-dark shadow-sm">
-                      <div class="card-body text-center p-4 p-xxl-5">
-                        <img src={TextConverter} className='tool-icon' />
-                        <h4 class="mb-4">Text Converter</h4>
-                        <p class="mb-4 text-secondary">Need to quickly adjust the case of your text without manual effort? Whether you're dealing with large documents or just need a quick tweak, our Text Case Converter has got you covered! Easily transform your text into different cases with a single click.</p>
-                        <Link to="./converttext" class="text-decoration-none link-warning">
-                          Learn More
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-arrow-right-short" viewBox="0 0 16 16">
-                            <path fill-rule="evenodd" d="M4 8a.5.5 0 0 1 .5-.5h5.793L8.146 5.354a.5.5 0 1 1 .708-.708l3 3a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708-.708L10.293 8.5H4.5A.5.5 0 0 1 4 8z" />
-                          </svg>
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="col-md-4">
-                    <div class="card border-0 border-bottom border-dark shadow-sm">
-                      <div class="card-body text-center p-4 p-xxl-5">
-                        <img src={Imgotpdf} className='tool-icon' />
-                        <h4 class="mb-4">Images to Pdf</h4>
-                        <p class="mb-4 text-secondary">Need to convert your images into PDF documents quickly and easily? Our Image to PDF Converter is here to help! Whether you’re looking to create a professional portfolio, compile images for a presentation, or simply store your photos in a convenient format, this tool makes it simple.</p>
-                        <Link to="./imgtopdf" class="text-decoration-none link-warning">
-                          Learn More
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-arrow-right-short" viewBox="0 0 16 16">
-                            <path fill-rule="evenodd" d="M4 8a.5.5 0 0 1 .5-.5h5.793L8.146 5.354a.5.5 0 1 1 .708-.708l3 3a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708-.708L10.293 8.5H4.5A.5.5 0 0 1 4 8z" />
-                          </svg>
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="col-md-4">
-                    <div class="card border-0 border-bottom border-dark shadow-sm">
-                      <div class="card-body text-center p-4 p-xxl-5">
-                      <img src={Imgtogif} className='tool-icon' />
-                        <h4 class="mb-4">Images to Gif</h4>
-                        <p class="mb-4 text-secondary">Want to bring your images to life? With our Images to GIF Converter, you can easily transform a series of images into a vibrant, animated GIF in just a few clicks. Perfect for social media posts, websites, or personal projects, this tool makes it simple to create eye-catching animations.</p>
-                        <Link to="./imagetogif" class="text-decoration-none link-warning">
-                          Learn More
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-arrow-right-short" viewBox="0 0 16 16">
-                            <path fill-rule="evenodd" d="M4 8a.5.5 0 0 1 .5-.5h5.793L8.146 5.354a.5.5 0 1 1 .708-.708l3 3a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708-.708L10.293 8.5H4.5A.5.5 0 0 1 4 8z" />
-                          </svg>
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-
-
-                </div>
+              <div className="chip-group" role="group" aria-label="Filter by category">
+                {CATEGORIES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={`chip ${category === c ? 'active' : ''}`}
+                    onClick={() => setCategory(c)}
+                    aria-pressed={category === c}
+                  >
+                    {c}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
-        </section>
-      
+
+          <div className="row g-4">
+            {filtered.map((t, i) => (
+              <div className="col-md-6 col-lg-4" key={t.path}>
+                <Reveal delay={i * 80} className="h-100">
+                  <Link to={t.path} className="tool-card-link">
+                    <div className="tool-tile">
+                      <span className="tool-badge">{t.category}</span>
+                      <img src={t.icon} alt="" className="tool-icon" />
+                      <h3 className="h5 mb-3">{t.name}</h3>
+                      <p className="text-body-secondary mb-4">{t.description}</p>
+                      <span className="tool-cta">
+                        Open tool <ArrowRightIcon size={16} />
+                      </span>
+                    </div>
+                  </Link>
+                </Reveal>
+              </div>
+            ))}
+            {!filtered.length && (
+              <div className="col-12 text-center py-5 text-body-secondary">
+                No tools match “{query}”.{' '}
+                <button
+                  type="button"
+                  className="btn btn-link p-0 align-baseline"
+                  onClick={() => {
+                    setQuery('');
+                    setCategory('All');
+                  }}
+                >
+                  Show all tools
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section className="py-5 py-xl-8">
+        <div className="container">
+          <h2 className="display-6 fw-semibold mb-5">How it works</h2>
+          <div className="row g-4">
+            {STEPS.map((s, i) => (
+              <div className="col-md-4" key={s.n}>
+                <Reveal delay={i * 120} className="step">
+                  <div className="step-number">{s.n}</div>
+                  <h3 className="h5">{s.title}</h3>
+                  <p className="text-body-secondary mb-0">{s.text}</p>
+                </Reveal>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="py-5 py-xl-8 bg-body-tertiary">
+        <div className="container">
+          <h2 className="display-6 fw-semibold mb-5">Why Convert?</h2>
+          <div className="row g-4">
+            {FEATURES.map(({ icon: FeatureIcon, title, text }, i) => (
+              <div className="col-md-4" key={title}>
+                <Reveal delay={i * 120} className="feature">
+                  <div className="feature-icon"><FeatureIcon size={26} /></div>
+                  <h3 className="h5">{title}</h3>
+                  <p className="text-body-secondary mb-0">{text}</p>
+                </Reveal>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </>
-  )
+  );
 }
 
-export default Home
+export default Home;
