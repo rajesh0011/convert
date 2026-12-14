@@ -9,9 +9,14 @@
     "@testing-library/user-event": "^13.5.0",
     "bootstrap": "^5.3.3",
     "browser-image-compression": "^2.0.2",
+    "docx": "^8.5.0",
     "eslint-plugin-react-hooks": "^5.0.0",
     "gifshot": "^0.4.5",
+    "html2canvas": "^1.4.1",
     "jspdf": "^2.5.2",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^3.11.174",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-bootstrap": "^2.10.5",
     "react-dom": "^18.3.1",
@@ -21,6 +26,7 @@
     "web-vitals": "^2.1.4"
   },
   "scripts": {
+    "postinstall": "node -e \"require('fs').copyFileSync('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js','public/pdf.worker.min.js')\"",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d build",
     "start": "react-scripts start",

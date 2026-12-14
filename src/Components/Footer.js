@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import Logo from '../images/logo-convert.webp';
-import tools from '../data/tools';
+import { mainTools, otherTools } from '../data/tools';
 
 function Footer() {
   return (
@@ -19,11 +19,23 @@ function Footer() {
                 </p>
               </div>
             </div>
-            <div className="col-lg-2" />
-            <div className="col-lg-3">
+            <div className="col-lg-1" />
+            <div className="col-6 col-lg-2">
               <h5 className="text-white footer-title-01">Tools</h5>
               <ul className="list-unstyled footer-link-01 m-0">
-                {tools.map((t) => (
+                {mainTools.map((t) => (
+                  <li key={t.path}>
+                    <Link className="text-white text-opacity-75" to={t.path}>
+                      {t.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="col-6 col-lg-2">
+              <h5 className="text-white footer-title-01">Others</h5>
+              <ul className="list-unstyled footer-link-01 m-0">
+                {otherTools.map((t) => (
                   <li key={t.path}>
                     <Link className="text-white text-opacity-75" to={t.path}>
                       {t.name}

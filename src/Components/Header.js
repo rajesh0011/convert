@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import Container from 'react-bootstrap/Container';
 import Nav from 'react-bootstrap/Nav';
 import Navbar from 'react-bootstrap/Navbar';
-import { Link, NavLink } from 'react-router-dom';
+import NavDropdown from 'react-bootstrap/NavDropdown';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import Logo from '../images/logo-convert.webp';
-import tools from '../data/tools';
-import { MoonIcon, SunIcon } from './common/Icons';
+import { mainTools, otherTools } from '../data/tools';
+import { GridIcon, MoonIcon, SunIcon } from './common/Icons';
 
 const THEME_KEY = 'convert:theme';
 
@@ -22,6 +23,13 @@ const getInitialTheme = () => {
 export default function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [theme, setTheme] = useState(getInitialTheme);
+  const [othersOpen, setOthersOpen] = useState(false);
+  const { pathname } = useLocation();
+  const othersActive = otherTools.some((t) => pathname.startsWith(t.path));
+  const isDesktop = () => window.matchMedia && window.matchMedia('(min-width: 992px)').matches;
+
+  // Close the dropdown whenever the route changes.
+  useEffect(() => setOthersOpen(false), [pathname]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -61,11 +69,35 @@ export default function Header() {
         </div>
         <Navbar.Collapse id="responsive-navbar-nav">
           <Nav className="ms-auto align-items-lg-center">
-            {tools.map((t) => (
+            {mainTools.map((t) => (
               <Nav.Link as={NavLink} key={t.path} to={t.path} eventKey={t.path}>
                 {t.name}
               </Nav.Link>
             ))}
+            <NavDropdown
+              title={
+                <span className="d-inline-flex align-items-center gap-1">
+                  <GridIcon size={14} /> Others
+                </span>
+              }
+              id="others-nav-dropdown"
+              className={`others-dropdown ${othersActive ? 'is-active' : ''}`}
+              show={othersOpen}
+              onToggle={(next) => setOthersOpen(next)}
+              onMouseEnter={() => isDesktop() && setOthersOpen(true)}
+              onMouseLeave={() => isDesktop() && setOthersOpen(false)}
+              align="end"
+            >
+              {otherTools.map(({ path, name, Icon, description }) => (
+                <NavDropdown.Item as={NavLink} key={path} to={path} eventKey={path} className="others-item">
+                  <span className="others-item-icon">{Icon && <Icon size={18} />}</span>
+                  <span className="others-item-text">
+                    <span className="others-item-name">{name}</span>
+                    <span className="others-item-desc">{description.split(/[.–]/)[0]}</span>
+                  </span>
+                </NavDropdown.Item>
+              ))}
+            </NavDropdown>
           </Nav>
           <Nav className="ms-lg-3 align-items-lg-center">
             <Nav.Link

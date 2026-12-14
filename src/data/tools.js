@@ -3,8 +3,11 @@ import ImageToWebpIcon from '../images/imgtowebp.png';
 import TextConverterIcon from '../images/text-convert.png';
 import ImgToPdfIcon from '../images/JPG_to_PDF_icon.png';
 import ImgToGifIcon from '../images/Image-to-GIF.webp';
+import { FilePdfIcon, FileWordIcon, LinkIcon, QrIcon } from '../Components/common/Icons';
 
 // Single source of truth for navigation, footer and home page cards.
+// `group: 'others'` tools are listed under the "Others" menu in the header.
+// Tools use either an image `icon` or an SVG `Icon` component.
 const tools = [
   {
     path: '/imagescompressor',
@@ -46,6 +49,45 @@ const tools = [
     description:
       'Create an animated GIF from your photos. Control speed, size and aspect ratio, then preview before downloading.',
   },
+  {
+    path: '/qrgenerator',
+    name: 'QR Code Generator',
+    category: 'Others',
+    group: 'others',
+    Icon: QrIcon,
+    description:
+      'Create QR codes from links, text, Wi-Fi logins, emails or phone numbers. Live preview, colors, logo, PNG & SVG.',
+  },
+  {
+    path: '/urlshortener',
+    name: 'URL Shortener',
+    category: 'Others',
+    group: 'others',
+    Icon: LinkIcon,
+    description:
+      'Turn long links into short, shareable ones with optional custom alias, instant copy, QR code and history.',
+  },
+  {
+    path: '/doctopdf',
+    name: 'Word to PDF',
+    category: 'Others',
+    group: 'others',
+    Icon: FileWordIcon,
+    description:
+      'Convert .docx documents to PDF in your browser. Preview the document, choose page size and margins.',
+  },
+  {
+    path: '/pdftodoc',
+    name: 'PDF to Word',
+    category: 'Others',
+    group: 'others',
+    Icon: FilePdfIcon,
+    description:
+      'Turn PDFs into editable Word (.docx) files – or keep the exact look of every page. Supports protected PDFs.',
+  },
 ];
+
+export const mainTools = tools.filter((t) => t.group !== 'others');
+export const otherTools = tools.filter((t) => t.group === 'others');
 
 export default tools;
