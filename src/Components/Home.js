@@ -118,7 +118,13 @@ function Home() {
                   <Link to={t.path} className="tool-card-link">
                     <div className="tool-tile">
                       <span className="tool-badge">{t.category}</span>
-                      <img src={t.icon} alt="" className="tool-icon" />
+                      {t.icon ? (
+                        <img src={t.icon} alt="" className="tool-icon" />
+                      ) : (
+                        <span className="tool-icon tool-icon-svg" aria-hidden="true">
+                          <t.Icon size={44} />
+                        </span>
+                      )}
                       <h3 className="h5 mb-3">{t.name}</h3>
                       <p className="text-body-secondary mb-4">{t.description}</p>
                       <span className="tool-cta">

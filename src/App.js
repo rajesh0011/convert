@@ -16,6 +16,10 @@ const ConvertText = lazy(() => import('./Components/ConvertText'));
 const ImgToPdf = lazy(() => import('./Components/ImgToPdf'));
 const ImageToGif = lazy(() => import('./Components/ImageToGif'));
 const ImagesCompressor = lazy(() => import('./Components/ImagesCompressor'));
+const QrGenerator = lazy(() => import('./Components/QrGenerator'));
+const UrlShortener = lazy(() => import('./Components/UrlShortener'));
+const DocToPdf = lazy(() => import('./Components/DocToPdf'));
+const PdfToDoc = lazy(() => import('./Components/PdfToDoc'));
 
 const PageLoader = () => (
   <div className="page-loader">
@@ -40,6 +44,11 @@ function App({ router: RouterComponent = Router, routerProps }) {
                 <Route path="/imgtopdf" element={<ImgToPdf />} />
                 <Route path="/imagetogif" element={<ImageToGif />} />
                 <Route path="/imagescompressor" element={<ImagesCompressor />} />
+                {/* "Others" menu */}
+                <Route path="/qrgenerator" element={<QrGenerator />} />
+                <Route path="/urlshortener" element={<UrlShortener />} />
+                <Route path="/doctopdf" element={<DocToPdf />} />
+                <Route path="/pdftodoc" element={<PdfToDoc />} />
                 {/* Old footer link pointed here */}
                 <Route path="/convert" element={<Navigate to="/converttext" replace />} />
                 <Route path="*" element={<NotFound />} />

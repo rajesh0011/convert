@@ -8,7 +8,17 @@ const renderAt = (path) =>
 test('home page lists every tool', () => {
   renderAt('/');
   expect(screen.getByRole('heading', { name: /^tools$/i, level: 2 })).toBeInTheDocument();
-  ['Images Compressor', 'Jpg to Webp', 'Text Converter', 'Img to Pdf', 'Images to Gif'].forEach((name) => {
+  [
+    'Images Compressor',
+    'Jpg to Webp',
+    'Text Converter',
+    'Img to Pdf',
+    'Images to Gif',
+    'QR Code Generator',
+    'URL Shortener',
+    'Word to PDF',
+    'PDF to Word',
+  ].forEach((name) => {
     expect(screen.getByRole('heading', { name })).toBeInTheDocument();
   });
 });
